@@ -1,32 +1,32 @@
 {
   "Timing": {
-    "Dataset generation": "250.9208s",
-    "Dataset preprocessing": "0.0242s",
-    "Key Generation": "4.6953s",
-    "Dataset encoding and encryption": "193.2594s",
-    "Encrypted dataset preprocessing": "59.7025s",
-    "Query generation": "10.6692s",
-    "Query preprocessing": "0.0225s",
-    "Query encryption": "0.038s",
-    "Encrypted computation": "3.3169s",
-    "Result decryption and postprocessing": "0.0164s",
-    "Total": "522.6653s"
+    "Dataset generation": "251.2924s",
+    "Dataset preprocessing": "0.0239s",
+    "Key Generation": "0.6667s",
+    "Dataset encoding and encryption": "142.7359s",
+    "Encrypted dataset preprocessing": "13.5878s",
+    "Query generation": "12.3042s",
+    "Query preprocessing": "0.0235s",
+    "Query encryption": "0.0063s",
+    "Encrypted computation": "1.4867s",
+    "Result decryption and postprocessing": "0.1539s",
+    "Total": "422.2813s"
   },
   "Bandwidth": {
-    "Public and evaluation keys": "4.8G",
-    "Encrypted database": "388.5G",
-    "Encrypted query": "5.0M",
-    "Encrypted results": "40.0M"
+    "Public and evaluation keys": "342.0M",
+    "Encrypted database": "269.6G",
+    "Encrypted query": "448.1K",
+    "Encrypted results": "1.5G"
   },
   "Server Reported": {
-    "Encrypted dataset preprocessing": "59.6629s",
-    "Setup: shard process start": "5.1296s",
-    "Setup: load evaluation keys": "1.0974s",
-    "Setup: load encrypted database": "8.5275s",
-    "Setup: engine construction": "33.9385s",
-    "Setup: warm-up computation": "10.9699s",
-    "Load query": "0.002317s",
-    "Encrypted computation": "3.30863s",
-    "Total": "3.31514s"
+    "Encrypted dataset preprocessing": "13.5476s",
+    "Setup: shard process start": "3.7653s",
+    "Setup: load evaluation keys": "0.0706s",
+    "Setup: load encrypted database": "7.4431s",
+    "Setup: engine construction": "0.1212s",
+    "Setup: warm-up computation": "2.1475s",
+    "Load query": "0.002393s",
+    "Encrypted computation": "1.17815s",
+    "Total": "1.48493s"
   }
 }

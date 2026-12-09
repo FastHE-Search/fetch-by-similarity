@@ -3,13 +3,23 @@
 # This submission ships built: the Python is compiled to extension
 # modules and the CUDA work is a native extension with Cheddar linked
 # into it. Compiled objects carry an ABI, so the environment is not a
-# convenience here, it is part of the artifact. The three pins that
+# convenience here, it is part of the artifact. The four pins that
 # matter:
 #
+#   glibc 2.38+   the objects were built on Ubuntu 24.04 (GCC 13.3) and
+#                 import glibc 2.38 symbols (__isoc23_strtol,
+#                 fmod@GLIBC_2.38). Ubuntu 22.04's glibc 2.35 cannot
+#                 load them: every stage dies at import with
+#                 "GLIBC_2.38 not found". Ubuntu 24.04 has 2.39.
 #   Python 3.10   the objects are cpython-310-x86_64-linux-gnu; a 3.11
 #                 or 3.12 interpreter will not import them. Ubuntu
-#                 22.04 provides 3.10 as its default python3.
-#   libcudart.so.12   the extension links the CUDA 12 runtime.
+#                 24.04 ships 3.12, so 3.10 comes from the deadsnakes
+#                 PPA, in a venv that is first on PATH: the harness is
+#                 invoked as `python3` and runs every stage with
+#                 sys.executable, so that name has to be 3.10.
+#   libcudart.so.12   the extension links the CUDA 12 runtime. It was
+#                 compiled with nvcc 12.9, so the base is the 12.9
+#                 runtime image.
 #   libgmp.so.10      Cheddar's only other non-system dependency; it is
 #                 linked shared because the distro's static libgmp is
 #                 built without -fPIC.
@@ -51,7 +61,7 @@
 # something the image decided. See submission/README.md for what the submission does
 # and for the GPU architecture it is built against, which this image
 # cannot change.
-FROM nvidia/cuda:12.8.1-runtime-ubuntu22.04
+FROM nvidia/cuda:12.9.1-runtime-ubuntu24.04
 
 ENV DEBIAN_FRONTEND=noninteractive
 # With --user the caller cannot write /fbs, so Python would try to cache
@@ -59,17 +69,29 @@ ENV DEBIAN_FRONTEND=noninteractive
 # also keeps .pyc files out of a submission whose point is that the
 # Python is compiled.
 ENV PYTHONDONTWRITEBYTECODE=1
+# software-properties-common is there only to add the deadsnakes PPA,
+# which is where Ubuntu 24.04 gets a Python 3.10 from.
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        python3 \
-        python3-pip \
+        software-properties-common \
+        gpg-agent \
+    && add-apt-repository -y ppa:deadsnakes/ppa \
+    && apt-get update && apt-get install -y --no-install-recommends \
+        python3.10 \
+        python3.10-venv \
         libgmp10 \
         coreutils \
     && rm -rf /var/lib/apt/lists/*
 
+# The venv's bin/ first on PATH is what makes plain `python3` -- the
+# harness's invocation, and through sys.executable every stage's -- the
+# 3.10 the objects need, and it gives pip a 3.10 to install numpy into.
+RUN python3.10 -m venv /opt/py310
+ENV PATH=/opt/py310/bin:$PATH
+
 # Cheddar bundles RMM, which opens the CUDA runtime by name while
 # running instead of linking against it. It tries exactly two names,
 # "libcudart.so.<major>.0" and then "libcudart.so", and this image has
-# neither: it ships libcudart.so.12 and libcudart.so.12.8.90, because
+# neither: it ships libcudart.so.12 and libcudart.so.12.9.79, because
 # the unversioned symlink belongs to the development package. Without
 # the link below, every GPU stage dies at setup with "Unable to dlopen
 # cudart" -- after the client stages have run and look fine, which is
