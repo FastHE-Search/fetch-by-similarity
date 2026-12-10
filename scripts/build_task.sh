@@ -23,8 +23,8 @@ need "$sub/libs/orion.cpython-310-x86_64-linux-gnu.so"
 # Data the compiled objects read from disk, by paths they derive from
 # their own module locations.
 need "$sub/data/boot_rotations.json"
-for c in shallow_40_L6 shallow_40_L7 shallow_40_L8 shallow_40_L15 \
-         shallow_40_L16 bootparam_40; do
+for c in shallow_40_L4 shallow_40_L5 shallow_40_L6 shallow_40_L7 \
+         shallow_40_L8 shallow_40_L15 shallow_40_L16 bootparam_40; do
     need "$sub/data/params32/$c.json"
 done
 
@@ -47,8 +47,8 @@ if [ "$missing" = 1 ]; then
   deliverable, not build output, so a missing one means the archive is
   incomplete rather than that something needs compiling.
 
-  It is built for Python 3.10 and for NVIDIA Blackwell (sm_120). See
-  submission/README.md.
+  It is built for Python 3.10, glibc 2.38 or newer and NVIDIA
+  Blackwell (sm_120). See submission/README.md.
 MSG
     exit 1
 fi

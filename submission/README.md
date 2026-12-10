@@ -44,12 +44,13 @@ process per card, and each size uses the fewest cards whose memory holds
 its slice, so the smaller sizes run on one card and are directly
 comparable with single-GPU submissions.
 
-The server never holds a secret key. For Count the only value ever
-decrypted is the answer, a single ciphertext rather than per-shard
+The server never holds a secret key. Count returns a single ciphertext,
+the shards' partial counts added homomorphically, rather than per-shard
 subtotals, because subtotals would disclose how matches are distributed
-across the database. Fetch at Large, the one Fetch configuration that
-runs on more than one GPU, returns each shard's results separately; see
-*Sharding*.
+across the shards. Above toy that ciphertext holds a count per slot,
+which the client rounds slot by slot and then adds; see *Count: per-slot
+sums*. Fetch at Large, the one Fetch configuration that runs on more
+than one GPU, returns each shard's results separately; see *Sharding*.
 
 **This submission is distributed in compiled form.** The circuit, the
 backend and the CUDA work are compiled objects under `submission/libs`,
@@ -85,11 +86,13 @@ The remaining sections are organised as follows.
 
 ## Benchmark
 
-Collected 2026-11-05 on an AWS `g7e.48xlarge`: 8x NVIDIA RTX PRO 6000
-Blackwell, 192 vCPU, with the objects in `submission/libs` exactly as
-committed. Each figure is the mean of three runs of one invocation,
-`--num_runs 3`. The columns are the ones the leaderboard shows by
-default, in its order; `Srv` is its server-reported group.
+Collected 2026-12-09 on an AWS `g7e.48xlarge`: 8x NVIDIA RTX PRO 6000
+Blackwell, 192 vCPU, inside the image `submission/Dockerfile` builds,
+with the objects in `submission/libs` exactly as committed. Each figure
+is the mean of three runs of one invocation, `--num_runs 3`; the result
+files are in `measurements/`. The columns are the ones the leaderboard
+shows by default, in its order and with its rounding; `Srv` is its
+server-reported group.
 
 `Server Reported` holds server time only, each figure under one name.
 `Encrypted dataset preprocessing` is the shard pool coming up, followed
@@ -102,30 +105,41 @@ timed by the harness alone.
 
 **Count**
 
-| Tier | GPUs | Keys | DB | Query | Total | Keygen | DB Enc | Q Enc | Compute | Srv Total | Srv Compute |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| toy | 1 | 416.0M | 320.0M | 1.3M | 3.2454s | 863.1ms | 361.9ms | 11.67ms | 13.7ms | 12.02ms | 7.094ms |
-| small | 1 | 416.0M | 320.0M | 1.3M | 3.3919s | 843.1ms | 358.5ms | 11.83ms | 15.13ms | 13.38ms | 8.824ms |
-| medium | 1 | 325.0M | 9.0G | 1.1M | 17.378s | 713.3ms | 4.5612s | 10.47ms | 83.13ms | 81.45ms | 77.07ms |
-| large | 6 | 362.0M | 382.5G | 1.3M | 7.6967m | 769.7ms | 3.1112m | 11.7ms | 761.6ms | 759.9ms | 754ms |
+| Tier | GPUs | Keys | DB | Query | Result | Total | Keygen | DB Enc | Q Enc | Compute | Srv Total | Srv Compute |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| toy | 1 | 416M | 320M | 1.3M | 1M | 3.0786s | 816.8ms | 355.8ms | 11.43ms | 12.8ms | 11.28ms | 7.1153ms |
+| small | 1 | 324M | 192M | 384.1K | 1M | 2.9795s | 671.8ms | 290.9ms | 5.5333ms | 8.8ms | 7.2527ms | 4.092ms |
+| medium | 1 | 268M | 6G | 384.1K | 1M | 15.08s | 595ms | 2.964s | 5.6333ms | 47.07ms | 45.56ms | 42.12ms |
+| large | 6 | 282M | 229.5G | 384.1K | 1M | 6.6755m | 621.4ms | 2.0937m | 6ms | 659.2ms | 657.4ms | 653.6ms |
 
 **Fetch**
 
-| Tier | GPUs | Keys | DB | Query | Total | Keygen | DB Enc | Q Enc | Compute | Srv Total | Srv Compute |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| toy | 1 | 726.5M | 355.0M | 1.4M | 3.6288s | 1.201s | 396.4ms | 12.33ms | 16.5ms | 14.8ms | 7.008ms |
-| small | 1 | 726.5M | 358.0M | 1.4M | 3.9749s | 1.2275s | 400.2ms | 12.6ms | 18.53ms | 16.81ms | 9.314ms |
-| medium | 1 | 344.0M | 10.1G | 1.3M | 17.788s | 742.5ms | 4.4501s | 11.9ms | 161.1ms | 159.3ms | 95.11ms |
-| large | 8 | 4.8G | 388.5G | 5.0M | 8.6543m | 4.6953s | 3.221m | 39.27ms | 3.3165s | 3.3147s | 3.3083s |
+| Tier | GPUs | Keys | DB | Query | Result | Total | Keygen | DB Enc | Q Enc | Compute | Srv Total | Srv Compute |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| toy | 1 | 726.5M | 355M | 1.4M | 5M | 3.5883s | 1.1553s | 390.1ms | 12.23ms | 15.77ms | 14.25ms | 7.022ms |
+| small | 1 | 393M | 230M | 448.1K | 5M | 3.206s | 738ms | 326.7ms | 6.1ms | 13ms | 11.44ms | 5.3967ms |
+| medium | 1 | 325M | 7.1G | 448.1K | 80M | 16.69s | 644.1ms | 3.9854s | 6.0333ms | 140.6ms | 138.9ms | 62.54ms |
+| large | 6 | 342M | 269.6G | 448.1K | 1.5G | 6.9717m | 666.7ms | 2.3789m | 6.4ms | 1.5597s | 1.5578s | 1.1637s |
 
 The number of GPUs is derived rather than configured, which is why it
 varies by row. Each tier uses the fewest cards that hold its database
 resident: toy, small and medium each fit on one card of this machine, so
-those rows are directly comparable to a single-GPU submission. Count
-large takes six, and Fetch large all eight, because the payload stream
-and the bootstrap the compaction requires raise what must remain
-resident. No count is selected manually; each is derived from the memory
-the device reports.
+those rows are directly comparable to a single-GPU submission. Large
+takes six, for Count and Fetch alike: 26,112 score ciphertexts per
+shard, a predicted peak of 80,501 MiB, 82% of a card. No count is
+selected manually; each is derived from the memory the device reports.
+
+**Changes since the 2026-11-06 leaderboard entry.** Toy is unchanged.
+Small, Medium and Large use a degree-3 comparator, which needs three
+levels instead of five or six, so their chains are shorter (`shallow_40_L4`
+for Count, `shallow_40_L5` for Fetch) and the keys, database and query
+are smaller. Count at those sizes returns per-slot sums instead of a
+folded total; see *Count: per-slot sums*. Fetch at Large uses the direct
+circuit instead of the bootstrapped compaction: no bootstrap, six cards
+instead of eight, server compute down from 3.31 s to 1.16 s, and a
+result of about 1.5G per query instead of 40M, which the client takes
+about 156 ms rather than 15 ms to decrypt. The environment is now
+Ubuntu 24.04 with the CUDA 12.9 runtime; see *Requirements*.
 
 Two consequences follow for the interpretation of any figure reported
 here: a figure is meaningful only from a run that passed, and the basis
@@ -173,7 +187,7 @@ submission/
 │   └── cuda-arch.txt                                     # the architecture it was built for
 │
 └── data/                                                 # what the objects read from disk
-    ├── params32/                                         # six prime chains, one per configuration
+    ├── params32/                                         # eight prime chains: L4, L5, L7, L8 for the defaults, the rest for overrides
     └── boot_rotations.json                               # the bootstrap's rotation set
 ```
 
@@ -208,15 +222,19 @@ toolchain:
 |---|---|
 | GPU | NVIDIA Blackwell, compute capability 12.0. The extension ships an `sm_120` cubin and `compute_120` PTX, so it runs on Blackwell natively and on anything newer by JIT. PTX never carries backward, so an older card cannot run it. Check with `cuobjdump --list-elf submission/libs/cheddar_native32*.so` against `nvidia-smi --query-gpu=compute_cap` |
 | Python | 3.10. Extension modules are tied to a minor version, and these are `cpython-310-x86_64-linux-gnu` |
-| System | `libgmp.so.10` and a CUDA 12.8 runtime. The runtime has to be reachable under the plain name `libcudart.so`, not only as `libcudart.so.12`: Cheddar bundles RMM, which opens the CUDA runtime by name while running instead of linking against it, so the unversioned symlink has to be there. CUDA's runtime packages ship only the versioned name, which is why `submission/Dockerfile` adds the link |
+| C library | glibc 2.38 or newer. The objects were built on Ubuntu 24.04 (GCC 13.3) and import glibc 2.38 symbols (`__isoc23_strtol`, `fmod@GLIBC_2.38`), so Ubuntu 22.04's glibc 2.35 cannot load them: every stage fails at import with `GLIBC_2.38 not found`. Check with `ldd --version` |
+| System | `libgmp.so.10` and a CUDA 12.9 runtime, the version the extension was compiled with. The runtime has to be reachable under the plain name `libcudart.so`, not only as `libcudart.so.12`: Cheddar bundles RMM, which opens the CUDA runtime by name while running instead of linking against it, so the unversioned symlink has to be there. CUDA's runtime packages ship only the versioned name, which is why `submission/Dockerfile` adds the link |
 
 `submission/Dockerfile` defines that environment, which is why it is
 shipped: a compiled artifact is reproducible only together with the
-environment it was built against. It pins Ubuntu 22.04 for Python 3.10,
-installs `libgmp10`,
-takes the CUDA 12.8 runtime from the base image, and adds the
-`libcudart.so` symlink RMM needs. Build from the repository root, since
-the context has to include `harness/`:
+environment it was built against. It starts from
+`nvidia/cuda:12.9.1-runtime-ubuntu24.04`, for glibc 2.39 and the CUDA
+12.9 runtime. Ubuntu 24.04 ships Python 3.12, so the image installs 3.10
+from the deadsnakes PPA into a venv that is first on `PATH`: the harness
+is invoked as `python3` and runs every stage with that same interpreter.
+It installs `libgmp10` and adds the `libcudart.so` symlink RMM needs.
+Build from the repository root, since the context has to include
+`harness/`:
 
 **A mismatch is rejected before the run begins.**
 `scripts/build_task.sh`, which the harness runs before every run,
@@ -262,9 +280,9 @@ source itself, as root, before the container starts, and `--user` cannot
 affect that because it is not the container doing it.
 
 The mounts are only to keep generated datasets and written results
-outside the container; nothing requires them. All six recorded
-configurations pass inside the image, with `Encrypted computation`
-matching a run on the host.
+outside the container; nothing requires them. All eight configurations
+pass inside the image, and every figure under *Benchmark* was measured
+in it.
 
 ### Large instances: data on another volume
 
@@ -356,9 +374,12 @@ key-switches baby steps and the decomposition a no-op. Toy and Small
 use `n1 = 16`, which costs four rotation keys not already in the
 EvalSum ladder (326 → 398 MB) and halves the query.
 
-**Threshold.** A degree-15 or degree-31 Chebyshev polynomial standing in
-for the indicator, fitted to the workload's promised score gap. See
-*Assumptions*.
+**Threshold.** A Chebyshev polynomial standing in for the indicator,
+fitted to the workload's promised score gap. Its degree follows how the
+client reads the indicator: degree 3 wherever each record or each slot
+is rounded on its own, which is Count and Fetch at Small, Medium and
+Large; degree 31 at toy, and on any readout that sums the indicator
+(degree 15 at Medium). See *Assumptions*.
 
 **Sharding.** The database is split by block-group across GPUs, one
 process per device, pinned to the CPUs of the socket its GPU is attached
@@ -368,21 +389,23 @@ scores its own slice.
 For **Count**, one shard then adds the partial counts
 **homomorphically** and returns a single ciphertext. Summing decrypted
 per-shard counts on the client would disclose how matches are
-distributed across the database, so the addition happens where there is
-no secret key and only the total is ever decrypted.
+distributed across the shards, so the addition happens where there is
+no secret key. What that one ciphertext holds depends on the size; see
+*Count: per-slot sums*.
 
 For **Fetch**, the shards' results are **not** combined. Toy, small and
 medium run on one shard, so there is nothing to combine. At Large, each
-of the eight shards runs the compact circuit on its own slice and
-returns its fixed five ciphertexts; the server concatenates them in
-shard order into the one result file, and the client decrypts and
-decodes each shard's part on its own. A homomorphic sum would overlay
-the shards' payloads, since each compacts its matches into the same rank
-rows; a proper merge would need either a larger output or a second
-ranking pass across shards, which at Large costs another bootstrap. The
-server learns nothing either way, as each shard's output has a fixed
-size. The client, however, learns which shard, and so which eighth of
-the database, each returned payload came from.
+of the six shards runs the direct circuit on its own slice; the server
+concatenates their outputs in shard order into the one result file, and
+the client decrypts and decodes each shard's part on its own. Nothing
+is given away by not merging: the direct circuit's output is per
+record, so the client learns which records matched whichever shard
+holds them, as it does at every size. The server learns nothing either
+way, as each shard's output has a fixed size. Under
+`FBS_FETCH_CIRCUIT=compact` each shard instead returns its fixed five
+ciphertexts, which a homomorphic sum would overlay, since each compacts
+its matches into the same rank rows; the client then learns which shard,
+and so which part of the database, each returned payload came from.
 
 **The database is transmitted with its public polynomial as a seed.** A
 secret-key ciphertext is `(b, a)` with `a` uniform and independent of the
@@ -401,22 +424,49 @@ one key switch. This reduces query bandwidth fourfold at a cost of
 approximately 1.5 ms. It is not available under a bootstrap; see
 *Cryptographic parameters*.
 
+### Count: per-slot sums
+
+At toy, each shard folds its indicators into slot 0 with a
+rotate-and-add ladder, the shards' results are added, and the client
+rounds that one slot: what is decrypted is the total.
+
+At Small, Medium and Large the server skips the ladder. It adds the
+score ciphertexts slot-wise, so slot *j* holds twice the number of
+matches among the records at slot *j* of every score ciphertext: 2
+records per slot at Small, 31 at Medium, 611 at Large. The client rounds
+each of the 32,768 slots and then adds them. Rounding K/32,768 records
+at a time rather than all K is what lets the degree-3 comparator count
+exactly: its per-record residual, up to about 0.1, never accumulates
+past one slot. At Large the worst slot error was 0.18 of the 0.5
+rounding budget over 20 encrypted queries, where a single summed total
+would have been off by up to 43.
+
+This has two consequences. The final addition is cleartext
+post-processing on the client (see *Assumptions*). And the decrypted
+result shows the per-slot partial counts, not only the total: the
+client, the only holder of a secret key, learns how many matches fall
+in each slot's group of records. The server learns nothing more than
+before, as it still returns one ciphertext of fixed size.
+
 ### Fetch: returning the payloads
 
-Two circuits, selected per instance size, because the appropriate
-construction depends on the record count.
+Two circuits. Direct is the default at every size; compact remains
+available with `FBS_FETCH_CIRCUIT=compact`.
 
-**Direct** (toy, small, medium). Each match's 63-bit payload is carried
+**Direct** (the default, every size). Each match's 63-bit payload is carried
 as four 16-bit limbs, and the shard returns the indicator times each limb
 channel, one level past the comparator. The client divides each product
 by the indicator, which makes the answer exact regardless of how far a
 match's indicator sits from its nominal value. Pairs of score
 ciphertexts share one output through the complex lanes. The result size
-grows with the database, which is why this circuit is used only through
-Medium.
+grows with the database: 5M at Small, 80M at Medium and about 1.5G at
+Large. It is used at Large regardless, because it reads every record's
+indicator on its own, which is what allows the degree-3 comparator and
+its shorter chain there. The compact circuit's ranks are running sums of
+the indicator, which the degree-3 residual would break.
 
-**Compact** (large). A fixed five ciphertexts, independent of the record
-count:
+**Compact** (`FBS_FETCH_CIRCUIT=compact`). A fixed five ciphertexts,
+independent of the record count:
 a presence map and four payload-channel pairs. Every match is given its
 rank within its slot column by masked suffix sums, a degree-31 equality
 polynomial selects rank *r*, and the payloads are gathered and summed
@@ -424,9 +474,9 @@ onto one output row. Because the output size is fixed, **the server
 learns nothing about how many records matched** — the response has the
 same shape for zero matches as for thousands. Each shard returns its
 own five ciphertexts, which are not combined across shards (see
-*Sharding*); at Large that is 40 in all. It costs nine levels
-past the comparator; at Large those come from a bootstrap rather than a
-longer chain.
+*Sharding*). It costs nine levels past the comparator, and keeps the
+summed-readout comparator (degree 31, or 15 at Medium); at Large those
+levels come from a bootstrap rather than a longer chain.
 
 ### Client and server are separate processes
 
@@ -464,12 +514,15 @@ interface and size:
 
 | Configuration | Dim | Comparator | Fetch circuit | Chain | Enc level | log Q | log P | **log(QP)** |
 |---|---|---|---|---|---|---|---|---|
-| Count toy / small | 128 | gap6 | — | `shallow_40_L7` | 6 | 340 | 186 | **526** |
-| Count medium | 256 | gap5 | — | `shallow_40_L6` | 5 | 310 | 186 | **496** |
-| Count large | 512 | gap6 | — | `shallow_40_L7` | 6 | 340 | 186 | **526** |
-| Fetch toy / small | 128 | gap6 | direct | `shallow_40_L8` | 7 | 430 | 186 | **616** |
-| Fetch medium | 256 | gap5 | direct | `shallow_40_L7` | 6 | 340 | 186 | **526** |
-| Fetch large | 512 | gap6 | compact | `bootparam_40` | 16 | 1373 | 372 | **1745** |
+| Count toy | 128 | gap6 | — | `shallow_40_L7` | 6 | 340 | 186 | **526** |
+| Count small / medium / large | 128 / 256 / 512 | gap3 | — | `shallow_40_L4` | 3 | 220 | 186 | **406** |
+| Fetch toy | 128 | gap6 | direct | `shallow_40_L8` | 7 | 430 | 186 | **616** |
+| Fetch small / medium / large | 128 / 256 / 512 | gap3 | direct | `shallow_40_L5` | 4 | 310 | 186 | **496** |
+| *Fetch large, `FBS_FETCH_CIRCUIT=compact`* | 512 | gap6 | compact | `bootparam_40` | 16 | 1373 | 372 | *1745* |
+
+`gap3` is the degree-3 comparator (depth 3), `gap5` degree 15 (depth
+5) and `gap6` degree 31 (depth 6). The last row is not a default; it is
+listed because it is the only configuration that bootstraps.
 
 `log(QP)` is the total modulus a lattice attack sees: the widest
 ciphertext modulus `Q` the chain can reach, together with the
@@ -477,36 +530,36 @@ key-switching modulus `P`. The figures are computed from the chain files
 through the implementation's own `level_np`/`evk_np` rather than read
 off the prime lists, so this arithmetic is not duplicated.
 
-**Seven of the eight configurations have a very large margin.** For a
+**All eight configurations have a very large margin.** For a
 ternary secret at `N = 2^16`, the
 [HE security guidelines](https://eprint.iacr.org/2024/463) (Bossuat et
 al., *Security Guidelines for Implementing Homomorphic Encryption*) put
 the 128-bit classical boundary at roughly 1,750 bits of `log(QP)`. At
-496-616 bits these chains use about a third of the budget, and security
-at fixed `N` increases as `log(QP)` falls, so a shorter chain is strictly
-more secure. They are short because the comparator is shallow and
-nothing bootstraps.
+406-616 bits these chains use at most about a third of the budget, and
+security at fixed `N` increases as `log(QP)` falls, so a shorter chain
+is strictly more secure. They are short because the comparator is
+shallow and nothing bootstraps.
 
-**Fetch Large is the exception, and its margin is thin.** Bootstrapping
-needs the depth, and `bootparam_40.json` is **upstream Cheddar's own
+**The compact override is the exception, and its margin is thin.**
+`FBS_FETCH_CIRCUIT=compact` at Large takes its levels from a bootstrap,
+and `bootparam_40.json` is **upstream Cheddar's own
 bootstrapping parameter set, used unmodified** — it is byte-identical to
 `parameters/bootparam_40.json` in the Cheddar tree, and every Cheddar
 boot chain at this ring is in the same band (`bootparam_30` 1768,
 `bootparam_35` 1771, `bootparam_40` 1745). At **1745 against roughly
 1,750** this is inside the boundary as the guidelines state it, but with
 almost none of the margin the other rows have, and no independent
-lattice-estimator analysis has been performed against it. A reviewer
-requiring a larger margin at this configuration can select the
-alternative described below. The figure is reported as measured rather
-than characterised as comfortable.
+lattice-estimator analysis has been performed against it. The figure is
+reported as measured rather than characterised as comfortable.
 
-**The conservative configuration is one environment variable.**
-`FBS_BOOT_FETCH=0` runs Fetch Large on `shallow_40_L16` instead, at
-**886 bits**, which puts every configuration in this submission under 900
-bits with no bootstrapping anywhere. Both are measured on the same
-machine:
+Until this build the bootstrapped compaction was the Fetch Large
+default; the direct circuit on `shallow_40_L5` has replaced it, at 496
+bits, resident on six cards rather than eight. Within the compact
+override, `FBS_BOOT_FETCH=0` runs it on `shallow_40_L16` instead, at
+**886 bits** with no bootstrap. The two compact variants were measured
+with the previous build (2026-11-05), on the same machine:
 
-| Fetch Large | `FBS_BOOT_FETCH=0` (L16) | Default (bootstrapped) |
+| Fetch Large, compact | `FBS_BOOT_FETCH=0` (L16) | bootstrapped |
 |---|---|---|
 | **log(QP)** | **886** | 1745 |
 | bootstrapping | none | one per score ciphertext |
@@ -515,10 +568,9 @@ machine:
 | `DB` | 844.5G | **388.5G** |
 | `Keys` | **1.1G** | 4.8G |
 
-The default is the bootstrapped one because it is the configuration that
-holds resident on the eight cards Fetch Large uses; the modulus and the 4.8 G key set are what
-it costs. Nothing else in the submission is affected either way — Count
-Large is on `shallow_40_L7` at 526 bits.
+For comparison, the default direct circuit in this build: 496 bits, no
+bootstrap, `Compute` 1.648 / 1.545 / 1.487 s, 80,501 MiB predicted per
+card on six, `DB` 269.6G, `Keys` 342M, at the price of a 1.5G result.
 
 **The sparse secret, precisely.** The chain files carry a
 `sparse_hamming_weight` of 32 for sparse-secret encapsulation, and
@@ -554,7 +606,7 @@ two ciphertexts sharing `a` can be subtracted apart without the secret.
 ## Assumptions, stated explicitly
 
 The suite requires pre- and post-processing outside the encrypted
-computation to be documented. Four aspects of this implementation
+computation to be documented. Five aspects of this implementation
 qualify.
 
 **1. The comparator assumes the workload's promised score gap.** The
@@ -572,13 +624,37 @@ with margin:
 dim 512 uses the dim-256 gap, which is conservative: the gap scales as
 `1/sqrt(dim)`, so it is wider at 512, not narrower.
 
-**Degree is chosen per size**, and this is a correctness constraint
-rather than a tuning parameter. The degree-15 fit miscounts at dim 128 —
-5 of 200 queries wrong against the official generator — because the gap
-there is 2.3× narrower and a steeper crossing oscillates. Its residuals also
-accumulate with `K`, reaching the rounding budget at Large. So Medium
-uses degree 15 and every other size uses degree 31. The submission
-refuses the unsafe combination rather than allowing it.
+**Degree is chosen per size and per readout**, and this is a
+correctness constraint rather than a tuning parameter. The degree-3
+polynomial crosses the midpoint once, at a score of about 0.74, inside
+the assumed gap at dim 128 and dim 256, so it orders every record
+correctly. Its per-record residual, up to about 0.1, is far too large to
+sum, however: with a single summed total it miscounts 74% (dim 128) and
+89% (dim 256) of queries in plaintext simulation. It is therefore used
+only where the client rounds each record (direct Fetch) or each slot
+(Count's per-slot sums, item 5), and it was validated there through the
+harness, encrypted, against the harness verifier:
+
+| Dimension | Fetch, direct | Count, per-slot sums |
+|---|---|---|
+| dim 128 | 300/300 | 1000/1000, worst slot error 0.14 |
+| dim 256 | 30/30 | 300/300, worst slot error 0.17 |
+| dim 512 | 30/30 | 20/20, worst slot error 0.18 |
+
+The dim-512 checks ran on one card with the database streamed from disk
+per query, through a test-only harness path; the same circuit, resident
+on six cards, is what produced the Large rows under *Benchmark*, which
+pass as well.
+
+A readout that sums the indicator keeps a higher degree: Count's
+rotate-and-add ladder at toy, and the compact Fetch circuit, whose ranks
+are running sums of the indicator. Those use degree 31, or degree 15 at
+Medium. The degree-15 fit miscounts at dim 128 — 5 of 200 queries wrong
+against the official generator — because the gap there is 2.3× narrower
+and a steeper crossing oscillates; its residuals also accumulate with
+`K`, reaching the rounding budget at Large. The submission refuses
+degree 15 below dim 256, on the client and on the server, rather than
+let it miscount.
 
 **2. The database packing is plaintext preprocessing.** Normalization,
 diagonalization and the BSGS pre-rotation all happen on the client
@@ -593,8 +669,8 @@ every match is still found and counted, and `--count_only` is unaffected.
 The figure is `FETCH_RANKS` in `fbs/common/presets.py`, and the choice of
 4,096 columns is what makes the column 8 rows tall — 244 records per
 column at Medium rather than 1,953, which doubled the noise budget at the
-gather. It applies to Large alone; toy,
-small and medium use the direct circuit, which has no such ceiling.
+gather. It applies only under `FBS_FETCH_CIRCUIT=compact`; the default
+direct circuit, used at every size, has no such ceiling.
 
 **4. Payloads are integers, and are rounded on return.** The workload's
 payloads are 7 channels of integers in `[0, 512)`
@@ -606,8 +682,19 @@ Rounding is what allows an approximate scheme to return exact payloads,
 and it is sound only because the payloads are integral; a real-valued
 payload would require its own precision argument.
 
-Everything else — the inner product, the threshold, the sum, the ranking
-and the payload gather — is performed on ciphertexts.
+**5. Count's last addition happens on the client.** At Small, Medium
+and Large the server's Count result is a per-slot sum (see *Count:
+per-slot sums*): the client rounds each of the 32,768 slots to an
+integer and adds them. That sum of rounded integers is cleartext
+post-processing. Rounding per slot is what makes the degree-3 comparator
+exact; the price is that the decrypted result shows per-slot partial
+counts, how many matches fall among the records at each slot position
+(2 at Small, 31 at Medium, 611 at Large), and not only the total. Toy
+keeps the rotate-and-add ladder, and there only the total is decrypted.
+
+Everything else — the inner product, the threshold, the slot-wise sum
+across score ciphertexts and shards, the ranking and the payload gather
+— is performed on ciphertexts.
 
 ## Status
 
@@ -621,17 +708,19 @@ and the run uses one GPU regardless of what the machine provides. The
 multi-GPU design offers no benefit at that size; it targets databases
 large enough to divide.
 
-**Fetch Large requires eight cards**, with little margin; Count Large
-holds on six. Its database is 156,672 ciphertexts, and it fits only
-because the seed remains on the device and, for Fetch, the compaction's
-levels come from a bootstrap rather than a longer chain — which is also
-why Fetch requires the two cards Count does not. Count Large completes
-in under a second and Fetch Large in a little over three. No other
-submission has published at Large, including the reference, so those
-rows have nothing to compare against.
+**Large runs on six cards**, Count and Fetch alike. Its database is
+156,672 score ciphertexts, 26,112 per shard (Fetch adds 2,444 payload
+ciphertexts), with a predicted peak of 80,501 MiB, 82% of a 97,887 MiB
+card. It fits because the seed remains on the device. On a single card
+it would page through CUDA managed memory, whose host side is driver
+memory that cannot be reclaimed, and on a 251 GB machine that froze the
+host, so Large should be run on a multi-GPU machine. Count Large
+completes in about 0.66 s and Fetch Large in about 1.6 s, returning
+about 1.5G per query. No other submission has published at Large,
+including the reference, so those rows have nothing to compare against.
 
 **This submission is self-contained, and distributed as binaries.**
-Orion and its Cheddar backend are compiled into `submission/orion`, with
+Orion and its Cheddar backend are compiled into `submission/libs`, with
 Cheddar itself linked statically into the CUDA extension, so the suite's
 requirement that a called library ship with the submission is met by the
 tree and nothing has to be fetched or built. The implementation sources
@@ -712,7 +801,7 @@ The client stages read the secret from the files key generation wrote,
 and the public parameters from `.client/client.ctx` (written with the
 keys). Their randomness is AES-128 in counter mode (ChaCha20 without
 AES-NI), keyed from `getrandom` once per process. Key generation and database encryption stay
-Python stages but do their arithmetic in `submission/build/libfbsnative.so`,
+Python stages but do their arithmetic in `submission/libs/libfbsnative.so`,
 built by the same script; server setup is the Python shard pool.
 
 ### Module layout
@@ -730,11 +819,11 @@ behind it.
 
 | Variable | Effect |
 |---|---|
-| `FBS_SHARDS` | GPUs to shard across. Default: the **fewest** that keep the slice resident — the slice law against 85% of the card, capped at `ceil(K / 65536)` since sharding granularity is the block-group. A database that fits on one card is measured on one card; Large gets every card because no smaller count fits. A forced count still gets the residency decisions, at that count. |
-| `FBS_COMPARATOR` | `gap5` / `gap6` / `gap8`, overriding the per-size default. |
+| `FBS_SHARDS` | GPUs to shard across. Default: the **fewest** that keep the slice resident — the slice law against 85% of the card, capped at `ceil(K / 65536)` since sharding granularity is the block-group. A database that fits on one card is measured on one card; Large resolves to six on 8x RTX PRO 6000, the fewest that hold it. A forced count still gets the residency decisions, at that count. |
+| `FBS_COMPARATOR` | `gap3` / `gap5` / `gap6` / `gap8`, overriding the default, which is chosen per size and per readout (*Assumptions*, item 1). `gap3` is safe only with a per-record or per-slot readout. |
 | `FBS_N1` | BSGS baby step, overriding the per-size default. |
-| `FBS_FETCH_CIRCUIT` | `direct` / `compact`, overriding the per-size default (direct through Medium, compact at Large). |
-| `FBS_BOOT_FETCH` | `0` runs the compact circuit on the `shallow_40_L16` chain instead of bootstrapping — the conservative-parameters configuration, 886 bits of `log(QP)`. Default: bootstrap where the slice would not otherwise fit, which is Large alone. |
+| `FBS_FETCH_CIRCUIT` | `direct` / `compact`, overriding the default, which is `direct` at every size. `compact` takes the summed-readout comparator, and at Large a bootstrap. |
+| `FBS_BOOT_FETCH` | Applies to the compact circuit only. `0` runs it on the `shallow_40_L16` chain instead of bootstrapping, at 886 bits of `log(QP)`. Default: bootstrap where the slice would not otherwise fit, which is Large alone. |
 | `FBS_SEEDED_DB` | `0` expands the database's `a` on import instead of keeping the seed on the device. Default: the seed is kept only where it is required for residency. Every measurement of that change is against `FBS_SEEDED_DB=0`. |
 | `FBS_QUERY_RING` | `subring` (default) / `seeded` / `full`. Forced to `full` under a bootstrap, because the subring switching key and the bootstrap both want rotation 24576. |
 | `FBS_ENCRYPT_WORKERS` | client encryption processes. Default `min(nproc, 32)` — measured plateau. |

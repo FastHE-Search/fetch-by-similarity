@@ -1,16 +1,16 @@
 {
   "Timing": {
-    "Dataset generation": "0.0933s",
-    "Dataset preprocessing": "0.0227s",
-    "Key Generation": "1.201s",
-    "Dataset encoding and encryption": "0.3964s",
-    "Encrypted dataset preprocessing": "1.6663s",
-    "Query generation": "0.2411s",
-    "Query preprocessing": "0.022s",
-    "Query encryption": "0.0123s",
-    "Encrypted computation": "0.015s",
-    "Result decryption and postprocessing": "0.009s",
-    "Total": "3.6791s"
+    "Dataset generation": "0.0959s",
+    "Dataset preprocessing": "0.0229s",
+    "Key Generation": "1.1553s",
+    "Dataset encoding and encryption": "0.3901s",
+    "Encrypted dataset preprocessing": "1.6746s",
+    "Query generation": "0.2405s",
+    "Query preprocessing": "0.0217s",
+    "Query encryption": "0.0121s",
+    "Encrypted computation": "0.0143s",
+    "Result decryption and postprocessing": "0.0087s",
+    "Total": "3.6361s"
   },
   "Bandwidth": {
     "Public and evaluation keys": "726.5M",
@@ -19,14 +19,14 @@
     "Encrypted results": "5.0M"
   },
   "Server Reported": {
-    "Encrypted dataset preprocessing": "1.6285s",
-    "Setup: shard process start": "0.9912s",
-    "Setup: load evaluation keys": "0.1554s",
-    "Setup: load encrypted database": "0.2028s",
-    "Setup: engine construction": "0.248s",
-    "Setup: warm-up computation": "0.0312s",
-    "Load query": "0.003047s",
-    "Encrypted computation": "0.006986s",
-    "Total": "0.0133512s"
+    "Encrypted dataset preprocessing": "1.6367s",
+    "Setup: shard process start": "0.9923s",
+    "Setup: load evaluation keys": "0.1545s",
+    "Setup: load encrypted database": "0.2075s",
+    "Setup: engine construction": "0.2463s",
+    "Setup: warm-up computation": "0.0361s",
+    "Load query": "0.002597s",
+    "Encrypted computation": "0.007005s",
+    "Total": "0.0127604s"
   }
 }

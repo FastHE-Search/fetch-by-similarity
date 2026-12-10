@@ -42,8 +42,8 @@ usual packages.
 
 | Project | License | Usage |
 |---|---|---|
-| [GMP](https://gmplib.org/) 6.2.1 (`libgmp10` 2:6.2.1+dfsg-3ubuntu1) | LGPL-3.0-or-later / GPL-2.0-or-later, at your option | dynamically linked, `libgmp.so.10`. Linked shared rather than static because the distribution's static library is built without `-fPIC`, which also keeps the LGPL's relinking provision straightforwardly satisfied. Both licence texts are included, since the packaged notice only points at them |
-| CUDA runtime 12.8 | NVIDIA CUDA EULA | dynamically linked, `libcudart.so.12`. Cheddar's RMM additionally `dlopen`s it by name |
+| [GMP](https://gmplib.org/) 6.3.0 (`libgmp10` 2:6.3.0+dfsg-2ubuntu6.1, Ubuntu 24.04) | LGPL-3.0-or-later / GPL-2.0-or-later, at your option | dynamically linked, `libgmp.so.10`. Linked shared rather than static because the distribution's static library is built without `-fPIC`, which also keeps the LGPL's relinking provision straightforwardly satisfied. Both licence texts are included, since the packaged notice only points at them |
+| CUDA runtime 12.9 | NVIDIA CUDA EULA | dynamically linked, `libcudart.so.12`. Cheddar's RMM additionally `dlopen`s it by name |
 | [NumPy](https://numpy.org/) 2.2.6 | BSD-3-Clause | imported by the Python stages; `requirements.txt` installs it, and no NumPy code is compiled into our objects |
 
 The container image additionally derives from `nvidia/cuda`, whose
